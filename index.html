@@ -1,0 +1,576 @@
+<title>Trace the Curves — Read the Cell</title>
+<style>
+  :root{
+    --paper:#f3f5f8; --card:#fbfcfe; --ink:#171a21; --muted:#5c6472;
+    --line:#dbe0e8; --line-strong:#c3cad4; --accent:#3f4fbf;
+    --c1:#3f4fbf; --c2:#c03b52; --c3:#16867a; --c4:#7a53c2;
+    --ok:#1f8a54; --warn:#a8631a; --cellgrid:#e5e9ef;
+    --shadow:0 1px 2px rgba(20,26,40,.05),0 8px 26px -14px rgba(20,26,40,.20);
+    --mono:ui-monospace,"Cascadia Code","SF Mono",Menlo,Consolas,monospace;
+    --sans:ui-sans-serif,system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --paper:#0f1219; --card:#161b24; --ink:#e7ebf2; --muted:#98a2b2;
+      --line:#262d39; --line-strong:#333c4b; --accent:#8b9bff;
+      --c1:#8b9bff; --c2:#ff8fa0; --c3:#4fd0be; --c4:#b79cff;
+      --ok:#5fd08a; --warn:#e0a24a; --cellgrid:#20262f;
+      --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px -16px rgba(0,0,0,.7);
+    }
+  }
+  :root[data-theme="light"]{
+    --paper:#f3f5f8; --card:#fbfcfe; --ink:#171a21; --muted:#5c6472;
+    --line:#dbe0e8; --line-strong:#c3cad4; --accent:#3f4fbf;
+    --c1:#3f4fbf; --c2:#c03b52; --c3:#16867a; --c4:#7a53c2;
+    --ok:#1f8a54; --warn:#a8631a; --cellgrid:#e5e9ef;
+    --shadow:0 1px 2px rgba(20,26,40,.05),0 8px 26px -14px rgba(20,26,40,.20);
+  }
+  :root[data-theme="dark"]{
+    --paper:#0f1219; --card:#161b24; --ink:#e7ebf2; --muted:#98a2b2;
+    --line:#262d39; --line-strong:#333c4b; --accent:#8b9bff;
+    --c1:#8b9bff; --c2:#ff8fa0; --c3:#4fd0be; --c4:#b79cff;
+    --ok:#5fd08a; --warn:#e0a24a; --cellgrid:#20262f;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px -16px rgba(0,0,0,.7);
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);line-height:1.55}
+  .wrap{max-width:1160px;margin:0 auto;padding:clamp(18px,3.5vw,44px) clamp(14px,3.5vw,36px) 64px}
+  header.top{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;flex-wrap:wrap}
+  .eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+  h1{font-family:var(--serif);font-weight:600;font-size:clamp(26px,4vw,40px);line-height:1.06;margin:.3rem 0 .45rem;letter-spacing:-.01em;text-wrap:balance;max-width:22ch}
+  .lede{color:var(--muted);max-width:64ch;font-size:15.5px;margin:0}
+  .lede b{color:var(--ink);font-weight:600}
+  .toggle{flex:0 0 auto;display:inline-flex;align-items:center;gap:8px;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:13px;color:var(--muted);font-family:var(--mono)}
+  .toggle:hover{border-color:var(--line-strong);color:var(--ink)}
+  .toggle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .rule{height:1px;background:var(--line);margin:22px 0 24px;border:0}
+
+  .toolbar{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-end;margin-bottom:18px}
+  .tgroup{display:flex;flex-direction:column;gap:7px}
+  .tlab{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .pens{display:flex;gap:6px}
+  .pen{width:34px;height:34px;border-radius:9px;border:2px solid var(--pc);background:transparent;cursor:pointer;position:relative;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:12px;color:var(--pc);font-weight:700}
+  .pen[aria-pressed="true"]{background:var(--pc);color:#fff}
+  .pen:focus-visible{outline:2px solid var(--pc);outline-offset:2px}
+  .seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:9px;overflow:hidden}
+  .seg button{appearance:none;border:0;background:transparent;color:var(--muted);font-family:var(--mono);font-size:13px;padding:8px 13px;cursor:pointer;border-right:1px solid var(--line)}
+  .seg button:last-child{border-right:0}
+  .seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+  .seg button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  .btn{appearance:none;border:1px solid var(--line-strong);background:var(--card);color:var(--muted);font-family:var(--mono);font-size:12.5px;padding:8px 13px;border-radius:9px;cursor:pointer}
+  .btn:hover{color:var(--ink);border-color:var(--muted)}
+  .btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  textarea#io{width:100%;height:118px;resize:vertical;font-family:var(--mono);font-size:11.5px;line-height:1.45;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:9px 10px}
+  textarea#io:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+  .stage{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start}
+  .board{flex:1 1 560px;min-width:300px}
+  canvas#grid{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:12px;background:var(--card);box-shadow:var(--shadow);touch-action:none;cursor:crosshair}
+  .hint{font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:9px}
+
+  .side{flex:1 1 300px;min-width:260px;display:flex;flex-direction:column;gap:14px}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:15px 16px}
+  .panel h2{font-family:var(--serif);font-size:16px;font-weight:600;margin:0 0 11px}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+  .stat{display:flex;flex-direction:column;gap:1px}
+  .stat .k{font-family:var(--mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .stat .v{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:19px;font-weight:700;color:var(--ink)}
+  .cmp{margin-top:12px;border-top:1px solid var(--line);padding-top:11px;font-size:12.5px;color:var(--muted)}
+  .cmp .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0;font-family:var(--mono)}
+  .cmp .row b{color:var(--ink)}
+  .cmp .win{color:var(--ok);font-weight:700}
+  .keys{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+  .krow{display:flex;align-items:center;gap:9px;font-family:var(--mono);font-size:12.5px}
+  .krow .sw{width:11px;height:11px;border-radius:3px;flex:0 0 auto}
+  .krow .nm{color:var(--muted)}
+  .krow .kv{margin-left:auto;color:var(--ink);font-weight:600}
+  .krow .col{color:var(--muted);font-size:11px}
+  .insp{min-height:60px}
+  .insp .empty{color:var(--muted);font-size:13px;font-style:italic}
+  .icell{font-family:var(--mono);font-size:12.5px;display:flex;flex-direction:column;gap:8px}
+  .icell .big{font-size:14px;color:var(--ink)}
+  .icell .big b{font-weight:700}
+  .idec{display:flex;flex-direction:column;gap:5px}
+  .ichip{display:flex;align-items:center;gap:8px;padding:5px 9px;border:1px solid var(--line);border-radius:7px;background:var(--paper)}
+  .ichip .dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto}
+  .ichip .op{color:var(--muted)}
+  .ichip .res{margin-left:auto;color:var(--ok);font-weight:700}
+
+  .foot{margin-top:26px;color:var(--muted);font-size:13px;max-width:74ch}
+  .foot code{font-family:var(--mono);font-size:12px;background:var(--card);border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+  .foot b{color:var(--ink);font-weight:600}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <div class="eyebrow">Separating families · draw &amp; decode</div>
+      <h1>Trace the curves. Read the cell.</h1>
+      <p class="lede">Drag to draw curves on the grid; where they cross they <b>share a cell</b>. Each cell then shows the single number that one code writes there. Flip between <b>prime, CRT, mixed-radix, bit-packing</b> — and between naïve keys and the <b>coprime-colouring</b> that reuses keys so the cell value stays bounded by the <b>local pile-up K</b>, not the total number of curves.</p>
+    </div>
+    <button class="toggle" id="themeBtn" aria-label="Toggle light or dark theme">◐ theme</button>
+  </header>
+  <hr class="rule">
+
+  <div class="toolbar">
+    <div class="tgroup">
+      <span class="tlab">pen — drag to draw</span>
+      <div class="pens" id="pens"></div>
+    </div>
+    <div class="tgroup">
+      <span class="tlab">code shown in cells</span>
+      <div class="seg" id="methodSel" role="group" aria-label="Encoding">
+        <button data-m="prime" aria-pressed="true">Prime</button>
+        <button data-m="crt" aria-pressed="false">CRT</button>
+        <button data-m="mixed" aria-pressed="false">Mixed</button>
+        <button data-m="bits" aria-pressed="false">Bit-pack</button>
+      </div>
+    </div>
+    <div class="tgroup">
+      <span class="tlab">key assignment</span>
+      <div class="seg" id="keySel" role="group" aria-label="Key assignment">
+        <button data-k="naive" aria-pressed="false">Naïve (per curve)</button>
+        <button data-k="colour" aria-pressed="true">Oculato (colouring)</button>
+      </div>
+    </div>
+    <div class="tgroup">
+      <span class="tlab">edit</span>
+      <div style="display:flex;gap:6px">
+        <button class="btn" id="closeBtn">Close loop</button>
+        <button class="btn" id="eraseBtn">Erase pen</button>
+        <button class="btn" id="clearBtn">Clear all</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="board">
+      <canvas id="grid" aria-label="Grid on which to trace curves"></canvas>
+      <div class="hint" id="hint">Two example curves are drawn — cross at one cell. Pick a pen and drag to add your own. A curve can’t cross its own line: trace the pen back onto any earlier cell to loop back there (it then follows that cycle — a ρ-shape — and no new cells can follow).</div>
+    </div>
+    <div class="side">
+      <div class="panel">
+        <h2>This arrangement</h2>
+        <div class="stats" id="stats"></div>
+        <div class="cmp" id="cmp"></div>
+        <div class="keys" id="keys" style="margin-top:11px"></div>
+      </div>
+      <div class="panel insp">
+        <h2>Cell inspector</h2>
+        <div id="inspector"><div class="empty">Hover a cell to see the curves through it, its number, and each curve's decode.</div></div>
+      </div>
+      <div class="panel">
+        <h2>Copy / load path</h2>
+        <textarea id="io" spellcheck="false" aria-label="Serialized curve paths"></textarea>
+        <div style="display:flex;gap:6px;margin-top:8px;align-items:center">
+          <button class="btn" id="copyBtn">Copy</button>
+          <button class="btn" id="loadBtn">Load</button>
+          <span id="ioMsg" style="font-family:var(--mono);font-size:11.5px;color:var(--muted)"></span>
+        </div>
+        <div style="font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:7px">coords are [row, col], 0-indexed. <b>Paste a blob here — it loads automatically</b> (or press Load). Copy to hand a case back to Claude.</div>
+      </div>
+    </div>
+  </div>
+
+  <p class="foot">
+    Every code realises the same <b>separating family</b>: the difference on the grid is only <i>which coordinate</i> a curve gets. Naïve keys give each curve its own prime / modulus / digit — so the cell value grows with the <b>total</b> number of curves. The <b>colouring</b> reads the overlap graph (curves are adjacent iff they ever share a cell), assigns colours so that curves meeting in a cell differ, and <b>reuses</b> a colour across curves that never meet: the number of distinct keys drops to the graph's colouring number <code>χ ≥ K</code>, and every cell value is bounded by the <b>local multiplicity K</b>. This is the CRT observation — <i>choose the coprimes so they work on every cell</i> — made visible.
+  </p>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var COLS=13, ROWS=9, CELL=44;
+  var DIRS=[null,"E","NE","N","NW","W","SW","S","SE"];
+  // Freeman dir from grid delta (row increases downward)
+  var DELTA2DIR={};
+  DELTA2DIR["1,0"]=1; DELTA2DIR["1,-1"]=2; DELTA2DIR["0,-1"]=3; DELTA2DIR["-1,-1"]=4;
+  DELTA2DIR["-1,0"]=5; DELTA2DIR["-1,1"]=6; DELTA2DIR["0,1"]=7; DELTA2DIR["1,1"]=8;
+  var TONE=["--c1","--c2","--c3","--c4"];
+  var PRIMES=[2n,3n,5n,7n,11n,13n,17n,19n];
+  var COPR  =[9n,11n,13n,16n,17n,19n,23n,25n];
+
+  var state={
+    curves:[[],[],[],[]],   // each: array of {r,c}
+    link:[-1,-1,-1,-1],  // per-curve: path index the LAST cell loops back to (-1 = open path/terminus)
+    pen:0, method:"prime", keyMode:"colour", hover:null
+  };
+  // seed two crossing curves
+  state.curves[0]=[{r:4,c:2},{r:4,c:3},{r:4,c:4},{r:4,c:5},{r:4,c:6},{r:4,c:7}];
+  state.curves[1]=[{r:1,c:4},{r:2,c:4},{r:3,c:4},{r:4,c:4},{r:5,c:4},{r:6,c:4}];
+
+  // ---------- bigint ----------
+  function egcd(a,b){ if(b===0n) return [a,1n,0n]; var r=egcd(b,a%b); return [r[0],r[2],r[1]-(a/b)*r[2]]; }
+  function modInv(a,m){ a=((a%m)+m)%m; var r=egcd(a,m); if(r[0]!==1n) return null; return ((r[1]%m)+m)%m; }
+  function crt(res,mods){
+    var M=1n,i; for(i=0;i<mods.length;i++) M*=mods[i];
+    var N=0n;
+    for(i=0;i<mods.length;i++){
+      var Mi=M/mods[i], yi=modInv(Mi%mods[i],mods[i]);
+      if(yi===null) return null;
+      N=(N+(((res[i]%mods[i])*(Mi%M))%M*yi))%M;
+    }
+    return ((N%M)+M)%M;
+  }
+  function powB(b,e){ return b**BigInt(e); }
+  function bitlen(n){ return n<=0n?1:n.toString(2).length; }
+
+  function css(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+
+  // ---------- model ----------
+  function buildModel(){
+    // cell -> [{curve, dir}]
+    var cellMap={}; // key "r,c"
+    for(var ci=0;ci<4;ci++){
+      var p=state.curves[ci]; if(p.length===0) continue;
+      for(var t=0;t<p.length;t++){
+        var cur=p[t], dir=0;
+        if(t<p.length-1){ var nx=p[t+1]; dir=DELTA2DIR[(nx.c-cur.c)+","+(nx.r-cur.r)]||0; }
+        else if(state.link[ci]>=0 && state.link[ci]<p.length-1){ var f=p[state.link[ci]]; if(Math.max(Math.abs(f.r-cur.r),Math.abs(f.c-cur.c))===1) dir=DELTA2DIR[(f.c-cur.c)+","+(f.r-cur.r)]||0; }
+        var k=cur.r+","+cur.c;
+        (cellMap[k]=cellMap[k]||[]).push({curve:ci,dir:dir});
+      }
+    }
+    // active curves
+    var active=[]; for(var i=0;i<4;i++) if(state.curves[i].length>0) active.push(i);
+    // overlap graph among active curves
+    var adj={}; active.forEach(function(i){adj[i]={};});
+    var K=0;
+    Object.keys(cellMap).forEach(function(k){
+      var list=cellMap[k]; if(list.length>K) K=list.length;
+      for(var a=0;a<list.length;a++) for(var b=a+1;b<list.length;b++){
+        adj[list[a].curve][list[b].curve]=1; adj[list[b].curve][list[a].curve]=1;
+      }
+    });
+    // greedy colouring (oculato) / identity (naive)
+    var colour={};
+    active.forEach(function(i){
+      var used={}; Object.keys(adj[i]).forEach(function(j){ if(colour[j]!=null) used[colour[j]]=1; });
+      var c=0; while(used[c]) c++; colour[i]=c;
+    });
+    var naive={}; active.forEach(function(i,idx){ naive[i]=idx; });
+    var chi=0; active.forEach(function(i){ if(colour[i]+1>chi) chi=colour[i]+1; });
+    return {cellMap:cellMap, active:active, adj:adj, K:K, colour:colour, naive:naive, chi:chi};
+  }
+
+  function keyOf(curve, mode, model){
+    return (mode==="naive"?model.naive:model.colour)[curve];
+  }
+
+  // value of a cell under a method, using a colour->key map
+  function cellValue(list, method, mode, model){
+    if(!list||list.length===0) return null;
+    var i;
+    if(method==="prime"){
+      var N=1n;
+      for(i=0;i<list.length;i++){ var col=keyOf(list[i].curve,mode,model); N*=powB(PRIMES[col%8], list[i].dir); }
+      return N;
+    }
+    if(method==="crt"){
+      var mods=[],res=[];
+      for(i=0;i<list.length;i++){ var c2=keyOf(list[i].curve,mode,model); mods.push(COPR[c2%8]); res.push(BigInt(list[i].dir)); }
+      var v=crt(res,mods); return v==null?null:v;
+    }
+    if(method==="mixed"){
+      var Nm=0n;
+      for(i=0;i<list.length;i++){ var c3=keyOf(list[i].curve,mode,model); Nm+=BigInt(list[i].dir)*powB(9n,c3); }
+      return Nm;
+    }
+    // bits
+    var Nb=0n;
+    for(i=0;i<list.length;i++){ var c4=keyOf(list[i].curve,mode,model); Nb+=BigInt(list[i].dir)*powB(16n,c4); }
+    return Nb;
+  }
+
+  function maxBits(method,mode,model){
+    var mx=1;
+    Object.keys(model.cellMap).forEach(function(k){
+      var v=cellValue(model.cellMap[k],method,mode,model);
+      if(v!=null){ var b=bitlen(v); if(b>mx) mx=b; }
+    });
+    return mx;
+  }
+
+  // ---------- canvas ----------
+  var cv=document.getElementById("grid"), ctx=cv.getContext("2d"), dpr=1;
+  function fit(){
+    dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));
+    var w=COLS*CELL, h=ROWS*CELL;
+    cv.width=w*dpr; cv.height=h*dpr; cv.style.aspectRatio=w+"/"+h;
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  function cellCenter(r,c){ return [c*CELL+CELL/2, r*CELL+CELL/2]; }
+  function ptToCell(px,py){
+    var rect=cv.getBoundingClientRect();
+    var x=(px-rect.left)/rect.width*COLS, y=(py-rect.top)/rect.height*ROWS;
+    var c=Math.floor(x), r=Math.floor(y);
+    if(r<0||r>=ROWS||c<0||c>=COLS) return null; return {r:r,c:c};
+  }
+
+  function glyph(N){
+    var s=N.toString();
+    if(s.length<=6) return {t:s,big:false};
+    return {t:bitlen(N)+"b",big:true};
+  }
+
+  function draw(){
+    var model=buildModel();
+    var w=COLS*CELL, h=ROWS*CELL;
+    ctx.clearRect(0,0,w,h);
+    // grid lines
+    ctx.strokeStyle=css("--cellgrid"); ctx.lineWidth=1;
+    for(var c=0;c<=COLS;c++){ ctx.beginPath(); ctx.moveTo(c*CELL+.5,0); ctx.lineTo(c*CELL+.5,h); ctx.stroke(); }
+    for(var r=0;r<=ROWS;r++){ ctx.beginPath(); ctx.moveTo(0,r*CELL+.5); ctx.lineTo(w,r*CELL+.5); ctx.stroke(); }
+
+    // occupied cell tints + shared ring
+    Object.keys(model.cellMap).forEach(function(k){
+      var list=model.cellMap[k], p=k.split(","), r=+p[0],cc=+p[1];
+      var x=cc*CELL, y=r*CELL;
+      if(list.length>1){ ctx.fillStyle=hexA(css("--warn"),.12); ctx.fillRect(x+1,y+1,CELL-2,CELL-2);
+        ctx.strokeStyle=hexA(css("--warn"),.55); ctx.lineWidth=1.5; ctx.strokeRect(x+2.5,y+2.5,CELL-5,CELL-5);
+      } else {
+        var tone=css(TONE[list[0].curve]); ctx.fillStyle=hexA(tone,.10); ctx.fillRect(x+1,y+1,CELL-2,CELL-2);
+      }
+    });
+
+    // curve polylines (slight per-curve offset so overlaps show)
+    model.active.forEach(function(ci){
+      var p=state.curves[ci]; if(p.length<1) return;
+      var tone=css(TONE[ci]);
+      var off=(ci-1.5)*2.2;
+      ctx.strokeStyle=tone; ctx.lineWidth=2.6; ctx.lineJoin="round"; ctx.lineCap="round";
+      ctx.beginPath();
+      for(var t=0;t<p.length;t++){ var cen=cellCenter(p[t].r,p[t].c); var xx=cen[0]+off, yy=cen[1]+off; if(t===0) ctx.moveTo(xx,yy); else ctx.lineTo(xx,yy); }
+      var L=state.link[ci], linked = L>=0 && L<p.length-1;
+      if(linked){ var lc=cellCenter(p[L].r,p[L].c); ctx.lineTo(lc[0]+off,lc[1]+off); }  // loop-back edge (last -> p[L])
+      ctx.stroke();
+      // seam dot at the path start
+      var s0=cellCenter(p[0].r,p[0].c); ctx.fillStyle=tone; ctx.beginPath(); ctx.arc(s0[0]+off,s0[1]+off,3.4,0,7); ctx.fill();
+      // arrowhead: loop-back edge (last -> p[L]) if linked, else terminus (prev -> last)
+      var a,b;
+      if(linked){ a=cellCenter(p[p.length-1].r,p[p.length-1].c); b=cellCenter(p[L].r,p[L].c); }
+      else if(p.length>=2){ a=cellCenter(p[p.length-2].r,p[p.length-2].c); b=cellCenter(p[p.length-1].r,p[p.length-1].c); }
+      if(a){
+        var ang=Math.atan2(b[1]-a[1],b[0]-a[0]), hx=b[0]+off, hy=b[1]+off, hl=9;
+        ctx.beginPath(); ctx.moveTo(hx,hy);
+        ctx.lineTo(hx-hl*Math.cos(ang-0.5),hy-hl*Math.sin(ang-0.5));
+        ctx.lineTo(hx-hl*Math.cos(ang+0.5),hy-hl*Math.sin(ang+0.5));
+        ctx.closePath(); ctx.fill();
+      }
+    });
+
+    // numbers per cell (selected method)
+    Object.keys(model.cellMap).forEach(function(k){
+      var list=model.cellMap[k], p=k.split(","), r=+p[0],cc=+p[1];
+      var v=cellValue(list,state.method,state.keyMode,model); if(v==null) return;
+      var g=glyph(v);
+      var x=cc*CELL+CELL/2, y=r*CELL+CELL-9;
+      ctx.font=(g.big?"600 10px ":"700 11px ")+css("--mono").split(",")[0]+",monospace";
+      ctx.textAlign="center"; ctx.textBaseline="alphabetic";
+      // backing chip for legibility
+      var tw=ctx.measureText(g.t).width;
+      ctx.fillStyle=hexA(css("--card"),.85); ctx.fillRect(x-tw/2-3,y-11,tw+6,14);
+      ctx.fillStyle=g.big?css("--warn"):css("--ink");
+      ctx.fillText(g.t,x,y);
+    });
+
+    // hover highlight
+    if(state.hover){
+      var hx=state.hover.c*CELL, hy=state.hover.r*CELL;
+      ctx.strokeStyle=css("--accent"); ctx.lineWidth=2; ctx.strokeRect(hx+1,hy+1,CELL-2,CELL-2);
+    }
+
+    renderSide(model);
+  }
+
+  function hexA(hex,a){
+    hex=hex.trim();
+    if(hex[0]!=="#") return hex;
+    var n=hex.length===4?hex.replace(/#(.)(.)(.)/,"#$1$1$2$2$3$3"):hex;
+    var r=parseInt(n.slice(1,3),16),g=parseInt(n.slice(3,5),16),b=parseInt(n.slice(5,7),16);
+    return "rgba("+r+","+g+","+b+","+a+")";
+  }
+
+  // ---------- side panels ----------
+  function renderSide(model){
+    var m=model.active.length;
+    var mbNaive=maxBits(state.method,"naive",model), mbCol=maxBits(state.method,"colour",model);
+    document.getElementById("stats").innerHTML=
+      stat("curves",m)+stat("max pile-up K",model.K)+
+      stat("colours χ",model.chi)+stat("cells used",Object.keys(model.cellMap).length);
+    var win = mbCol<mbNaive;
+    document.getElementById("cmp").innerHTML=
+      "<div class='row'><span>max cell value — <b>"+methodName()+"</b></span></div>"+
+      "<div class='row'><span>naïve keys ("+m+" distinct)</span><b>"+mbNaive+" bits</b></div>"+
+      "<div class='row'><span>colouring ("+model.chi+" reused)</span><span class='"+(win?"win":"")+"'>"+mbCol+" bits"+(win?"  ↓":"")+"</span></div>";
+    // keys legend (current mode)
+    var kh=document.getElementById("keys"); kh.innerHTML="";
+    model.active.forEach(function(ci){
+      var col=keyOf(ci,state.keyMode,model);
+      var kv = state.method==="prime"? ("p = "+PRIMES[col%8])
+             : state.method==="crt"?   ("q = "+COPR[col%8])
+             : ("pos = "+col);
+      var row=document.createElement("div"); row.className="krow";
+      row.innerHTML="<span class='sw' style='background:var("+TONE[ci]+")'></span>"+
+        "<span class='nm'>curve "+(ci+1)+"</span>"+
+        "<span class='col'>colour "+col+"</span>"+
+        "<span class='kv'>"+kv+"</span>";
+      kh.appendChild(row);
+    });
+  }
+  function stat(k,v){ return "<div class='stat'><span class='k'>"+k+"</span><span class='v'>"+v+"</span></div>"; }
+  function methodName(){ return {prime:"Prime",crt:"CRT",mixed:"Mixed-radix",bits:"Bit-pack"}[state.method]; }
+
+  function renderInspector(model){
+    var host=document.getElementById("inspector");
+    if(!state.hover){ host.innerHTML="<div class='empty'>Hover a cell to see the curves through it, its number, and each curve's decode.</div>"; return; }
+    var k=state.hover.r+","+state.hover.c, list=model.cellMap[k];
+    if(!list){ host.innerHTML="<div class='empty'>Empty cell — no curve here (value "+ (state.method==="prime"?"1 · empty product":"0") +").</div>"; return; }
+    var v=cellValue(list,state.method,state.keyMode,model);
+    var html="<div class='icell'><div class='big'>"+methodName()+" · N = <b>"+v.toString()+"</b> <span style='color:var(--muted)'>("+bitlen(v)+" bits)</span></div><div class='idec'>";
+    list.forEach(function(it){
+      var col=keyOf(it.curve,state.keyMode,model), op, res=it.dir;
+      if(state.method==="prime") op="v(p="+PRIMES[col%8]+", N)";
+      else if(state.method==="crt") op=v.toString()+" mod "+COPR[col%8];
+      else if(state.method==="mixed") op="digit "+col+" (base 9)";
+      else op="field "+col+" (4 bits)";
+      html+="<div class='ichip'><span class='dot' style='background:var("+TONE[it.curve]+")'></span>"+
+        "<span>curve "+(it.curve+1)+"</span>"+
+        "<span class='op'>"+op+" =</span>"+
+        "<span class='res'>"+res+" ("+(it.dir===0?"end":DIRS[it.dir])+") ✓</span></div>";
+    });
+    html+="</div></div>";
+    host.innerHTML=html;
+  }
+
+  // ---------- drawing interaction ----------
+  var drawing=false, raf=0;
+  function schedule(){ if(raf) return; raf=requestAnimationFrame(function(){ raf=0; draw(); renderInspector(buildModel()); syncIO(); }); }
+  var io, ioMsg;
+  function serialize(){
+    var obj={grid:[COLS,ROWS],method:state.method,keyMode:state.keyMode,curves:{},link:{}};
+    for(var i=0;i<4;i++){ if(state.curves[i].length){ obj.curves[i+1]=state.curves[i].map(function(p){return [p.r,p.c];}); if(state.link[i]>=0) obj.link[i+1]=state.link[i]; } }
+    return JSON.stringify(obj,null,1);
+  }
+  var ioDirty=false;
+  function syncIO(){ if(io&&document.activeElement!==io&&!ioDirty) io.value=serialize(); }
+  function flashIO(m){ if(!ioMsg) return; ioMsg.textContent=m; setTimeout(function(){ if(ioMsg.textContent===m) ioMsg.textContent=""; },2600); }
+  function tryLoad(silent){
+    try{
+      var o=JSON.parse(io.value), cs=[[],[],[],[]], src=o.curves||{};
+      Object.keys(src).forEach(function(k){ var idx=(+k)-1; if(idx>=0&&idx<4&&Array.isArray(src[k])){ cs[idx]=src[k].map(function(a){return {r:a[0],c:a[1]};}).filter(function(p){return p.r>=0&&p.r<ROWS&&p.c>=0&&p.c<COLS;}); } });
+      if(!cs.some(function(c){return c.length;})) throw new Error("no curves");
+      state.curves=cs;
+      state.link=[-1,-1,-1,-1];
+      if(o.link){ Object.keys(o.link).forEach(function(k){ var idx=(+k)-1; if(idx>=0&&idx<4) state.link[idx]=o.link[k]|0; }); }
+      else if(o.closed){ Object.keys(o.closed).forEach(function(k){ var idx=(+k)-1; if(idx>=0&&idx<4 && o.closed[k]) state.link[idx]=0; }); }  // legacy: closed = loop to start
+      if(o.method){ state.method=o.method; press("methodSel","m",state.method); }
+      if(o.keyMode){ state.keyMode=o.keyMode; press("keySel","k",state.keyMode); }
+      ioDirty=false; flashIO("loaded ✓"); io.blur(); schedule(); return true;
+    }catch(e){ if(!silent) flashIO("invalid JSON — check the blob"); return false; }
+  }
+  function initIO(){
+    io=document.getElementById("io"); ioMsg=document.getElementById("ioMsg");
+    document.getElementById("copyBtn").addEventListener("click",function(){
+      var txt=serialize(); io.value=txt; ioDirty=false;
+      if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(function(){flashIO("copied ✓");},function(){io.focus();io.select();flashIO("selected — Ctrl/Cmd-C");}); }
+      else { io.focus(); io.select(); try{document.execCommand("copy");flashIO("copied ✓");}catch(e){flashIO("selected — Ctrl/Cmd-C");} }
+    });
+    document.getElementById("loadBtn").addEventListener("click",function(){ tryLoad(false); });
+    io.addEventListener("input",function(){ ioDirty = io.value.trim()!==serialize().trim(); });
+    io.addEventListener("paste",function(){ setTimeout(function(){ tryLoad(true); },0); });
+  }
+  function moore(a,b){ return a&&b&&Math.max(Math.abs(a.r-b.r),Math.abs(a.c-b.c))===1; }
+  function inPath(p,cell){ return p.some(function(x){return x.r===cell.r&&x.c===cell.c;}); }
+  function extend(cell){
+    var p=state.curves[state.pen];
+    if(p.length===0){ p.push(cell); return; }
+    // step from the current last cell to a single Moore-adjacent target
+    function stepTo(t){
+      var lst=p[p.length-1];
+      if(lst.r===t.r&&lst.c===t.c) return "same";
+      if(!moore(lst,t)) return "far";
+      // revisiting an earlier cell = loop back: the last cell links to it, then stop.
+      // require cycle length >= 3 (link index L <= length-3) to avoid jitter 2-cycles.
+      var L=-1; for(var i=0;i<p.length;i++){ if(p[i].r===t.r&&p[i].c===t.c){ L=i; break; } }
+      if(L>=0){
+        if(L<=p.length-3){
+          state.link[state.pen]=L; drawing=false;
+          setHint("Curve "+(state.pen+1)+" loops back here — it now traces into a cycle; no new cells can follow.");
+          return "linked";
+        }
+        return "blocked"; // immediate previous cell: ignore (no self-crossing, no jitter 2-cycle)
+      }
+      p.push({r:t.r,c:t.c}); return "ok";
+    }
+    if(moore(p[p.length-1],cell)){ stepTo(cell); return; }
+    // fast drag: walk a lattice line, one Moore step at a time, obeying the same rules
+    var cur={r:p[p.length-1].r,c:p[p.length-1].c}, guard=0;
+    while((cur.r!==cell.r||cur.c!==cell.c)&&guard++<40){
+      cur={r:cur.r+Math.sign(cell.r-cur.r), c:cur.c+Math.sign(cell.c-cur.c)};
+      var res=stepTo(cur);
+      if(res==="linked"||res==="blocked") break;  // stop at a loop-back, or at the curve's own line
+    }
+  }
+  cv.addEventListener("pointerdown",function(e){
+    var cell=ptToCell(e.clientX,e.clientY); if(!cell) return;
+    drawing=true; cv.setPointerCapture(e.pointerId);
+    state.curves[state.pen]=[cell]; state.link[state.pen]=-1; // fresh path for this pen
+    schedule();
+  });
+  cv.addEventListener("pointermove",function(e){
+    var cell=ptToCell(e.clientX,e.clientY);
+    state.hover=cell;
+    if(drawing&&cell){ extend(cell); }
+    schedule();
+  });
+  window.addEventListener("pointerup",function(){ drawing=false; schedule(); });
+  cv.addEventListener("pointerleave",function(){ state.hover=null; schedule(); });
+
+  // ---------- controls ----------
+  function buildPens(){
+    var h=document.getElementById("pens"); h.innerHTML="";
+    for(var i=0;i<4;i++){(function(i){
+      var b=document.createElement("button"); b.className="pen"; b.style.setProperty("--pc","var("+TONE[i]+")");
+      b.textContent=(i+1); b.setAttribute("aria-pressed", state.pen===i?"true":"false");
+      b.setAttribute("aria-label","Pen for curve "+(i+1));
+      b.addEventListener("click",function(){ state.pen=i; buildPens(); });
+      h.appendChild(b);
+    })(i);}
+  }
+  document.getElementById("methodSel").addEventListener("click",function(e){
+    var b=e.target.closest("button"); if(!b) return; state.method=b.dataset.m;
+    press("methodSel","m",state.method); schedule();
+  });
+  document.getElementById("keySel").addEventListener("click",function(e){
+    var b=e.target.closest("button"); if(!b) return; state.keyMode=b.dataset.k;
+    press("keySel","k",state.keyMode); schedule();
+  });
+  function press(id,attr,val){ Array.prototype.forEach.call(document.querySelectorAll("#"+id+" button"),function(b){ b.setAttribute("aria-pressed", b.dataset[attr]===val?"true":"false"); }); }
+  document.getElementById("eraseBtn").addEventListener("click",function(){ state.curves[state.pen]=[]; state.link[state.pen]=-1; schedule(); });
+  document.getElementById("clearBtn").addEventListener("click",function(){ state.curves=[[],[],[],[]]; state.link=[-1,-1,-1,-1]; schedule(); });
+  var hintEl=document.getElementById("hint");
+  function setHint(m){ if(hintEl) hintEl.textContent=m; }
+  document.getElementById("closeBtn").addEventListener("click",function(){
+    var p=state.curves[state.pen];
+    if(state.link[state.pen]>=0){ state.link[state.pen]=-1; setHint("Curve "+(state.pen+1)+" re-opened."); schedule(); return; }
+    if(p.length<3){ setHint("Draw at least 3 cells, then close to the start — or just trace back onto any earlier cell."); return; }
+    if(Math.max(Math.abs(p[0].r-p[p.length-1].r),Math.abs(p[0].c-p[p.length-1].c))!==1){ setHint("To close to the start, end adjacent to it — or trace the pen back onto any earlier cell to loop there."); return; }
+    state.link[state.pen]=0; setHint("Curve "+(state.pen+1)+" closed to its start (cycle)."); schedule();
+  });
+
+  var root=document.documentElement;
+  document.getElementById("themeBtn").addEventListener("click",function(){
+    var cur=root.getAttribute("data-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");
+    root.setAttribute("data-theme", cur==="dark"?"light":"dark"); schedule();
+  });
+  matchMedia("(prefers-color-scheme:dark)").addEventListener("change",function(){ if(!root.getAttribute("data-theme")) schedule(); });
+  window.addEventListener("resize",function(){ fit(); schedule(); });
+
+  buildPens(); press("methodSel","m",state.method); press("keySel","k",state.keyMode);
+  initIO(); fit(); draw(); renderInspector(buildModel()); syncIO();
+})();
+</script>
